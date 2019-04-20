@@ -9,12 +9,12 @@ Keras具有以下重要特性：
 * 内置支持卷积网络(用于计算机视觉)、循环网络(用于序列处理)以及二者的任意组合。
 * 支持任意网络架构: 多输入或多输出模型、层共享、模型共享等
 
-### 1.Keras与TensorFlow等其他深度学习框架的关系
+#### 1.Keras与TensorFlow等其他深度学习框架的关系
 Keras是一个模型级(model-level)的库，位深度学习模型提供了高层次的构建模块。它不处理张量操作、求微分等低层次的运算。相反，它依赖于一个专门的、高度优化的张量库来完成这些运算，这个张量库就是Keras的`后端引擎`(backend engine)。Keras没有选择单个张量库并Keras与这个库绑定，而是以模块化的方式处理这个问题。因此，几个不同的后端引擎都可以无缝嵌入到Keras中。目前，Keras有三个后端实现: TensorFlow后端、Theano后端和微软认知工具包(CNTK)后端。
 
 ![image.png](https://upload-images.jianshu.io/upload_images/11618109-db55e6521196f7d9.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
 
-### 2.使用Keras开发流程
+#### 2.使用Keras开发流程
 典型的Keras工作流程如下：
 
 定义训练数据: 输入张量和目标张量
@@ -105,16 +105,13 @@ MINST数据集，是机器学习领域的一个经典数据集，这个问题可
 
 查询训练结果：
 
-![image](41022DA5C48D4DC78037BA1A56011915)
+![image.png](https://upload-images.jianshu.io/upload_images/11618109-eff962df289b5696.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
+
 
 ## 三、小结
 通过mnist这个例子，我们可以看出Keras可以快速建立一个深度学习网络，并进行训练和测试，非常方便。
 
 查看完整代码，请看：
 https://github.com/ubwshook/MachineLearning/blob/master/keras/mnist_relu.py
-
-
-
-
 
 
