@@ -4,7 +4,7 @@
 卷积神经网络，也叫convnet，它是计算机视觉应用几乎都在使用的一种深度学习模型。
 
 我们先来看一个简单的卷积神经网络例示，使用卷积神经网络对MNIST数字进行分类。
- 
+```python
     """
     MNIST手写数字问题的卷积神经网络解决方案
     """
@@ -46,6 +46,7 @@
     """
     test_loss, test_acc = model.evaluate(test_images, test_labels)
     print(test_acc)
+```
     
 上面这段代码中，网络中包含Conv2D和Maxpooling2D层也就是**卷积运算**和**最大池化运算**。使用简单卷积神经网络测试精度可以达到99%以上，要比密集连接效果好。
 
@@ -80,7 +81,8 @@
 数据来源是从kaggle上下载，网址: www.kaggle.com/c/dogs-vs-cats/data
 
 这个数据集包含25000张猫狗图像，我们只使用其中一小部分来完成实践：猫和狗各1000个样本的训练集、500个样本的验证集和测试集。所以我们要先构造这个规模较小的数据集。下面这个函数，我们来完成训练、验证、测试目录的生成。
-    
+
+```python    
     def create_fold():
         """
         将原始数据中的图片分成训练集、验证集、测试集，并分文件夹存放。
@@ -164,10 +166,11 @@
             shutil.copyfile(src, dst)
     
         return train_dir, validation_dir, test_dir
+```
 
 ### 2.构建网络
 网络构建还是以Conv2D+MaxPooling的组合。对于这个二分类问题，优化器使用RMSprop，激活函数使用sigmod，损失函数使用二元交叉熵。
-
+```python
     def bulid_model():
         """
         构建网络：使用Conv2D和MaxPooling2D层交叠构成。
@@ -188,6 +191,7 @@
         model.add(layers.Dense(1, activation='sigmoid'))
     
         model.compile(loss='binary_crossentropy', optimizer=optimizers.RMSprop(lr=1e-4), metrics=['acc'])
+```
 
 ### 3.数据预处理
 我们数据源图片是JPEG形式，我们需要对数据进行预处理以便网络更好的处理。预处理主要做以下几个步骤：
@@ -199,6 +203,7 @@
 
 keras提供完成这些的工具，位于keras.preprocessing,image。它有一个ImageDataGenerator，能够批量的将图像文件预处理。
 
+```python
     def create_generator(dir):
         """
         创建数据生成器，这个生成器的作用是，将JPEG解码为RGB像素网格，然后将这些像素网格转换为浮点数向量，
@@ -211,16 +216,17 @@ keras提供完成这些的工具，位于keras.preprocessing,image。它有一�
                                                     batch_size=20,
                                                     class_mode='binary')  # 使用二进制
         return generator
+```
 
 
 上面这段代码会生成: 150*150的RGB图像[shape=(20, 150, 150, 3)]与二进制标签[shape=(20,)]组成的批量，每个批量包含20个样本。
 
 因为我们使用生成器来处理图像，我们要利用生成器来训练数据，keras提供了fit_generator来完成这个训练，fit_generator允许生成器作为训练集参数和验证集参数。
 
-   
+```python   
     """ 生成器方式训练网网络 """
-    history = model.fit_generator(train_generator, steps_per_epoch=100, epochs=30, validation_data=validation_generator,
-                                  validation_steps=50
+    history = model.fit_generator(train_generator, steps_per_epoch=100, epochs=30, validation_data=validation_generator, validation_steps=50
+```
 
 训练结果如下：
 
@@ -237,9 +243,11 @@ keras提供完成这些的工具，位于keras.preprocessing,image。它有一�
 
 keras中我们还是使用图像生成器的方法来进行数据增强，在初始化对象的时候使用更多的参数来增强数据：
 
+```python
     datagen = ImageDataGenerator(rotation_range=40, width_shift_range=0.2,
                                  height_shift_range=0.2, shear_range=0.2, zoom_range=0.2,
                                  horizontal_flip=True, fill_mode='nearest')
+```
 
 * rotation_range是角度值，表示图像堆积旋转的角度范围。
 * width_shift和height_shift是图像在水平或垂直方向上平移的范围
@@ -250,6 +258,7 @@ keras中我们还是使用图像生成器的方法来进行数据增强，在初
 
 为了进一步降低拟合，在网络中添加了一个Dropout层，添加在密集连接分类器之前。
 
+```python
     model = models.Sequential()
     model.add(layers.Conv2D(32, (3, 3), activation='relu', input_shape=(150, 150, 3)))
     model.add(layers.MaxPooling2D((2, 2)))
@@ -263,6 +272,7 @@ keras中我们还是使用图像生成器的方法来进行数据增强，在初
     model.add(layers.Dropout(0.5))
     model.add(layers.Dense(512, activation='relu'))
     model.add(layers.Dense(1, activation='sigmoid'))
+```
 
 训练结果如下：
 ![精度曲线](https://upload-images.jianshu.io/upload_images/11618109-1194de039352c8a5.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
