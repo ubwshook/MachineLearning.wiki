@@ -24,26 +24,30 @@ Keras是一个模型级(model-level)的库，位深度学习模型提供了高�
 定义模型有两种方法：一种是使用Sequential类(仅用于层的线性堆叠，这是目前常用的网络架构), 另一种是函数式API(fuctional API, 用于层组成的有向无环图，让你可以构建任意形式的网络)
 
 利用Seqential类定义两层模型：
-
-    from keras import models
-    from keras import layers
+```python
+from keras import models
+from keras import layers
     
-    model = models.Sequential()
-    model.add(layers.Dense(32, activation='relu', imput_shape=(784,)))
-    model.add(layers.Dense(10, activation='softmax'))
+model = models.Sequential()
+model.add(layers.Dense(32, activation='relu', imput_shape=(784,)))
+model.add(layers.Dense(10, activation='softmax'))
+```
 
 使用函数式API定义相同的模型：
+```python
+input_tensor = layers.Input(shape=(784,))
+x = layers.Dense(32, activation='relu')(input_tensor)
+output_tensor = layers.Dense(10, activation='softmax')(x)
 
-    input_tensor = layers.Input(shape=(784,))
-    x = layers.Dense(32, activation='relu')(input_tensor)
-    output_tensor = layers.Dense(10, activation='softmax')(x)
-
-    model = models.Model(inputs=input_tensor, outputs=output_tensor)
+model = models.Model(inputs=input_tensor, outputs=output_tensor)
+```
 配置学习过程是在编译这一步，你需要指定模型使用的优化器和损失函数，以及训练过程中想要的监控指标。
-
-    from keras import optimizers
+```python
+from keras import optimizers
     
-    model.compile(optimizer=optimizers.RMSprop(lr=0.001), loss='mse', metrics=['accuracy'])
+model.compile(optimizer=optimizers.RMSprop(lr=0.001), loss='mse', metrics=['accuracy'])
+```
+
 最后通过fit方法将输入数据的Numpy数组转入模型。
 
     model.fit(input_tensor, target_tensor, batch_size=128, epochs=10)
