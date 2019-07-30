@@ -1,4 +1,5 @@
 > 内容参考以及代码整理自“深度学习四大名“著之一《Python深度学习》
+查看完整代码，请看： https://github.com/ubwshook/MachineLearning
 
 ## 一、Keras简介
 Keras是一个python深度学习框架，可以方便的定义和训练几乎所有的深度学习模型。
@@ -49,8 +50,9 @@ model.compile(optimizer=optimizers.RMSprop(lr=0.001), loss='mse', metrics=['accu
 ```
 
 最后通过fit方法将输入数据的Numpy数组转入模型。
-
-    model.fit(input_tensor, target_tensor, batch_size=128, epochs=10)
+```python
+model.fit(input_tensor, target_tensor, batch_size=128, epochs=10)
+```
 
 ## 二、Keras实现深度学习的“hello word”
 下面我们就来按照Keras开发流程来解决一个深度学习领域的“hello world”问题——MINST手写数字分类问题。
@@ -60,52 +62,58 @@ MINST数据集，是机器学习领域的一个经典数据集，这个问题可
 ### step1 数据加载
 
 首先，导入会使用到的包和加载数据集，Keras可以自动的去MINST数据集
-
-    from keras.datasets import mnist
-    from keras import models
-    from keras import layers
-    import matplotlib.pyplot as plt
-    from keras.utils import to_categorical
+```python
+from keras.datasets import mnist
+from keras import models
+from keras import layers
+import matplotlib.pyplot as plt
+from keras.utils import to_categorical
     
-    '''
-    加载训练数据和测试数据
-    train_images是图片，train_labels是图片的数字
-    '''
-    (train_images, train_labels), (test_images, test_labels) = mnist.load_data()
+'''
+加载训练数据和测试数据
+train_images是图片，train_labels是图片的数字
+'''
+(train_images, train_labels), (test_images, test_labels) = mnist.load_data()
+```
 
 ### step2 定义网络
 这个网络有两个Dense层(全连接)层，最后一层是一个10路softmax层，它将返回一个由10个概率值(总和为1)组成的输出，概率最大的一个被认为是对应分类
 
-
-    '''
-    开始为神经网络添加层：
-    第一层是一个有512个节点，使用relu激活函数，输入为 28 * 28向量的全连接层(dense)
-    第二层是一个具有是个节点，使用'softmax'激活的全连接层，作为输出层，对应10中输出
-    '''
-    network = models.Sequential()
-    network.add(layers.Dense(512, activation='relu', input_shape=(28 * 28,)))
-    network.add(layers.Dense(10, activation='softmax'))
+```python
+'''
+开始为神经网络添加层：
+第一层是一个有512个节点，使用relu激活函数，输入为 28 * 28向量的全连接层(dense)
+第二层是一个具有是个节点，使用'softmax'激活的全连接层，作为输出层，对应10中输出
+'''
+network = models.Sequential()
+network.add(layers.Dense(512, activation='relu', input_shape=(28 * 28,)))
+network.add(layers.Dense(10, activation='softmax'))
+```
 
 ### step3 编译网络
 这一步我们将设置网络的优化器，损失函数和评价标准
 
-
-    '''编译网络, 优化器使用rmsprop, 损失函数使用交叉熵损失函数， 网络评估方式是精确度(accuracy)'''
-    network.compile(optimizer='rmsprop', loss='categorical_crossentropy', metrics=['accuracy'])
+```python
+'''编译网络, 优化器使用rmsprop, 损失函数使用交叉熵损失函数， 网络评估方式是精确度(accuracy)'''
+network.compile(optimizer='rmsprop', loss='categorical_crossentropy', metrics=['accuracy'])
+```
 
 ### step 4 对网络进行训练
 开始训练网络，传入训练数据，设置训练轮数5，每个批次使用128个样本
 
+```python
 
-    '''对网络进行训练，进行5轮训练，每批次训练使用128个样本'''
-    network.fit(train_images, train_labels, epochs=5, batch_size=128)
+'''对网络进行训练，进行5轮训练，每批次训练使用128个样本'''
+network.fit(train_images, train_labels, epochs=5, batch_size=128)
+```
 
 ### step 5 在测试集上验证网络并评价
 传入测试集，并且获取训练结果，到此训练结束。
-
-    '''评价网络'''
-    test_loss, test_acc = network.evaluate(test_images, test_labels)
-    print('test_acc:', test_acc)
+```python
+'''评价网络'''
+test_loss, test_acc = network.evaluate(test_images, test_labels)
+print('test_acc:', test_acc)
+```
 
 查询训练结果：
 
@@ -114,8 +122,4 @@ MINST数据集，是机器学习领域的一个经典数据集，这个问题可
 
 ## 三、小结
 通过mnist这个例子，我们可以看出Keras可以快速建立一个深度学习网络，并进行训练和测试，非常方便。
-
-查看完整代码，请看：
-https://github.com/ubwshook/MachineLearning/blob/master/keras/mnist_relu.py
-
 
