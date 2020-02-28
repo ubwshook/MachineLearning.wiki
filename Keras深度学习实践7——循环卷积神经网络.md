@@ -1,257 +1,339 @@
 > 内容参考以及代码整理自“深度学习四大名“著之一《Python深度学习》
 查看完整代码，请看： https://github.com/ubwshook/MachineLearning
 
-这一次我们将开始深度学习用于文本和序列的旅程，计算机视觉的相关内容暂时告一段落，回顾请点击下面链接：
-* [Keras深度学习实践3—计算机视觉问题：猫vs狗](https://www.jianshu.com/p/0254b24527ff)
-* [Keras深度学习实践4—使用预训练网络解决计算机视觉问题](https://www.jianshu.com/p/59aa73503ba9)
-* [Keras深度学习实践5—卷积神经网络可视化](https://www.jianshu.com/p/a10a420cbb16)
+密集连接网络和卷积神经网络都有一个主要特点，那就是它们都没有记忆。它们单独处理每个输入，在输入与输入之间没有保存任何状态，对于这样的网络，要想处理数据点的序列或时间序列，你需要向网络同时展示整个序列，即将序列转换成单个数据点。
 
-##
-文本是最常用的序列之一，可以理解为字符序列或单词序列，但最常见的是单词级处理。与其他神经网络一样，深度学习模型不会接收原始文本作为输入，只能处理数值张量。文本向量化是指将文本转换为数值张量的过程。它有很多实现方法。
-* 将文本分割为单词，并将每个单词转换为一个向量。
-* 将文本分割为字符，并将每个字符转换为一个向量。
-* 提取单词或字符的n-gram，并将每一个n-gram转换为一个向量。n-gram是多个连续单词或字符的集合(n-gram之间可重叠)
+与此相反，当你在阅读的时候，你是一个词一个词地阅读，同时会记住之前的内容。这让你能够动态理解这个句子所传达的含义。生物智能以渐进的方式处理信息，同时保存一个关于所处理内容的内部模型，这个模型是根据过去的信息构建的，并随着新信息的进去而不断更新。
 
-将文本分解而成的单叫作标记(token)，将文本分解成标记的过程叫做分词。所有文本向量化得过程都是应用某种分词的方案，然后将数值向量与生成的标记相关联。这些向量组成序列张量，被输入到深度神经网络。将向量与标记相关联的方法有很多种。本节介绍两种主要方法: 对标记做**one-hot编码**(one-hot encoding)与**标记嵌入**。
+循环神经网络的原理与此相同: 它处理序列的方式，遍历所有序列元素，并保存一个状态(state), 起重工包含与已查看内容相关的信息。实际上，RNN是一类具有内部环的神经网络。在处理两个不同的独立序列之间，RNN状态会被重置，你仍可以将一个序列看作单个数据点，即网络的单个输入。真正改变的是，数据点不再是在单个步骤中进行处理，相反，网络内部会对序列元素进行遍历。
+![RNN原理](https://upload-images.jianshu.io/upload_images/11618109-f726399dd36c6890.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
 
-## 一、单词和字符的one-hot编码
-它将每个单词与一个唯一的证书索引相关联，然后将这个整数索引i转换成长度为N的二进制向量(N是词大小)，这个向量只有第i个元素是1，其余元素都为0。下面是一个单词级的one-hot编码：
+
+我们用Numpy来实现一个简单RNN的前向传递。这个RNN的输入是一个张量序列，我们将其编码为大小为(timesteps, input_features)的二维张量。
+
 ```python
-def example_one_hot_word(samples, max_length):
-    """
-    单词级的one-hot，每个单词分配一个索引，将单词表示为长度为max_length且仅在
-    单词对应索引上为1，其余位置为0的序列
-    :param samples: 输入的字符串列表
-    :param max_length: 不同单词的最大个数
-    :return: one-hot矩阵
-    """
-    token_index = {}
-    for sample in samples:
-        for word in sample.split():
-            if word not in token_index:
-                token_index[word] = len(token_index) + 1
+"""
+纯python实现一个RNN的原理
+"""
+timesteps = 100  # 输入序列的时间步
+input_features = 32  # 输入特征空间维度
+output_features = 64  # 输出特征空间维度
 
-    results = np.zeros(shape=(len(samples), max_length, max(token_index.values()) + 1))
-    for i, sample in enumerate(samples):
-        for j, word in list(enumerate(sample.split()))[:max_length]:
-            index = token_index.get(word)
-            results[i, j, index] = 1.
+inputs = np.random.random((timesteps, input_features))  # 输入数据，此处仅为示意
+state_t = np.zeros((output_features,))  # 出事状态为0
 
-    return results
+# 创建随机的权重矩阵
+W = np.random.random((output_features, input_features))
+U = np.random.random((output_features, output_features))
+b = np.random.random((output_features,))
+
+successive_outputs = []
+for input_t in inputs:  # 输入形状为(input_features,)的向量
+    # 由输入和当前状态计算得到输出
+    output_t = np.tanh(np.dot(W, input_t) + np.dot(U, state_t) + b)
+    successive_outputs.append(output_t)  # 将输出保存到列表中
+    state_t = output_t  # 更新网络状态
+
+final_output_sequence = np.concatenate(successive_outputs, axis=0)
 ```
-下面这一段是一个字符级的one-hot:
-```python
-def example_one_hot_char(samples, max_length):
-    """
-    字符级one-hot，将所有字符赋予索引值，并进行one-hot编码
-    :param samples: 输入的字符串列表
-    :param max_length: 不同字符的最大个数
-    :return: one-hot矩阵
-    """
-    characters = string.printable
-    # 书中代码疑似有问题，书中方式会使下面token_index.get(character)
-    token_index = dict(zip(characters, range(1, len(characters) + 1)))
-    results = np.zeros((len(samples), max_length, len(characters) + 1))
-    for i, sample in enumerate(samples):
-        for j, character in enumerate(sample):
-            index = token_index.get(character)
-            results[i, j, index] = 1.
 
-    return 
+## 一、Keras实现简单RNN
+keras中简单RNN层使用下面语句：
+```python
+from keras.layers import SimpleRNN
 ```
-Keras种内置函数可以对文本进行one-hot编码，并且提供丰富的功能，比如字符串中去除特殊的字符、只考虑数据高频的N个单词等等，下面我们Keras如何实现one-hot:
+SimpleRNN层可以批量处理输入序列，接收形状为(batch_size, timesteps, input_feature)。与所有循环层一样SimpleRNN可以再两种模式下运行：一种是返回每个时间步连续输出的完整序列，即形状为(batch_size, timesteps, output_features)的三维张量；另一种是只返回每个输入序列的最终输出，即形状为(batch_size, output_features)的二维张量。这两种模型由return_sequences这个构造参数来控制。下面是一个简单RNN的例子。
+### 1. 数据准备
+这个例子使用的是imdb数据集，这个我们在之前使用密集连接网络解决过，如果需要回顾请[点击这里](https://www.jianshu.com/p/0a74320c636a)。
 ```python
-def keras_one_hot(samples):
-    """
-    Keras API 实现one-hot
-    :param samples: 输入的字符串列表
-    :return: 语句对应的索引序列，one-hot编码结果
-    """
-    tokenizer = Tokenizer(num_words=1000)  # 分词器，处理前1000高频出现的单词
-    tokenizer.fit_on_texts(samples)  # 创建单词索引
-    sequences = tokenizer.texts_to_sequences(samples)  # 把单词转换为序列
-    one_hot_results = tokenizer.texts_to_matrix(samples, mode='binary')  # one_hot编码
-    word_index = tokenizer.word_index # 单词索引表
-    print('Found %s unique tokens.' % len(word_index))
-    return sequences, one_hot_results
+max_features = 10000  # 作为特征的单词数量，也就是高频出现的10000个词语
+maxlen = 500  # 评论500词以上截断
+batch_size = 32  # 每个批次的数据个数
+
+print('Loading data...')
+(input_train, y_train), (input_test, y_test) = load_local(num_words=max_features)
+print(len(input_train), 'train sequences')
+print(len(input_test), 'test sequences')
+
+print('Pad sequences (samples x time)')
+input_train = sequence.pad_sequences(input_train, maxlen=maxlen)  # 填充序列是所有序列都是相同长度
+input_test = sequence.pad_sequences(input_test, maxlen=maxlen)
+
+print('input_train shape:', input_train.shape)
+print('input_test shape:', input_test.shape)
+
 ```
-one-hot的另一种变体是散列one-hot，如果词表中唯一标记的数量够太大而无法直接处理，就可以使用散列技巧。这种方法没有为每个单体显式的分配一个索引并将索引保存在一个字典中，而是将单词散列编码为固定长度的向量。这种方法的优点是，避免了维护一个显式的单词索引，从而节省内存。这有一个缺点就是散列冲突，即两个单词有可能具有相同的散列值。下面是散列one-hot的简单实现:
-```python
-def hash_one_hot(samples, max_length, dimensionality):
-    """
-    哈希one-hot，并不为单词固定索引，而是将单词散列编码为长度固定的向量。
-    :param samples: 输入的字符串列表
-    :param max_length: 不同字符的最大个数
-    :param dimensionality: 散列的维度
-    :return: hash one-hot结果
-    """
-    results = np.zeros((len(samples), max_length, dimensionality))
-    for i, sample in enumerate(samples):
-        for j, word in list(enumerate(sample.split()))[:max_length]:
-            index = abs(hash(word)) % dimensionality
-            results[i, j, index] = 1.
 
-    return results
+### 2.训练简单RNN网络
+这个模型第一层是词嵌入层获得词向量([词嵌入回顾](https://www.jianshu.com/p/ea66f4318f91))，第二层使用简单RNN循环处理数据，第三层使用密集连接构成分类器。
+```python
+model = Sequential()
+model.add(Embedding(max_features, 32))  # 词嵌入
+model.add(SimpleRNN(32))
+model.add(Dense(1, activation='sigmoid'))
+model.compile(optimizer='rmsprop', loss='binary_crossentropy', metrics=['acc'])
+history = model.fit(input_train, y_train, epochs=10, batch_size=128, validation_split=0.2)
+show_acc_results(history)
 ```
-## 二、词嵌入方式进行文本向量化
-one-hot编码得到的向量是二进制的、稀疏的、维度很高的向量。而词嵌入式低维度的浮点数向量，它能将更多信息塞进低维度中。词嵌入有两种方式可以完成：
-* 在完成主任务的同时学习词嵌入。这种情况下，一概是是随机向量，然后对这些词向量进行学习，其学习方式与神经网络的权重相同。
-* 在不同于待解决问题的机器学习任务上预计算好词嵌入，然后将其加载到模型中。这些词嵌入叫做预训练词嵌入。
+![简单RNN模型的精度](https://upload-images.jianshu.io/upload_images/11618109-48cccdc04206e93f.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
+![简单RNN模型的损失](https://upload-images.jianshu.io/upload_images/11618109-c3364d3703df4b4d.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
 
-### 1.利用Embeddig层进行词嵌入
-词向量之前的几何关系应该表示这些词之间的语义关系。词嵌入的的作用是价格人类语言映射到几何空间中。在一个合理的词嵌入空间中，同义词应该被嵌入到想死的词向量中，一般来说，两个词向量之间的几何距离应该和这两个词的语义关系有关。例如，将king(国王)向量加上female(女性)向量，得到的是queen(女王)向量。
+训练结果看看起来不是很理想，有两个原因：1.输入只考虑了500个单词; 2.SimpleRNN不擅长处理长序列，比如文本。所以我们要引入更高级的循环层
 
-在Keras中，我们使用一个Embedding层置于网络的最前端来进行词嵌入工作：
+## 二、LSTM和GRU
+Keras中还有两个循环层，LSTM和GRU。SimpleRNN的最大问题是，不能学习长期依赖，存在梯度消失问题。随着层数的增加，网络最终无法训练。
+
+LSTM层是SimpleRNN层的一种变体，它增加了一种携带信息跨越多个时间步的方法。假设有一条传送带，其运行方向平行于你所处理的序列。序列中的信息可以在任意位置跳上传送带，然后被传送到更晚的时间步，并在需要的时候原封不动的跳回来。它保存信息以便后面使用，从而防止较早期的信号在处理中逐渐消失。
+
+![LSTM原理图](https://upload-images.jianshu.io/upload_images/11618109-4b0b0d76c7cd22c7.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
+
+LSTM的理解推荐[一篇文章]([https://www.jianshu.com/p/4b4701beba92](https://www.jianshu.com/p/4b4701beba92)
+)，这里就不展开去讲述。下面我们来看一下keras怎么去实现LSTM，非常简单就是使用LSTM层：
 ```python
-def simple_embedding():
-    """
-    一个简单词嵌入的例子，使用的imdb数据集
-    :return:
-    """
-    max_features = 10000
-    maxlen = 20  # 在20额单词后截断文本
-    (x_train, y_train), (x_test, y_test) = load_local(num_words=max_features)
-    x_train = preprocessing.sequence.pad_sequences(x_train, maxlen=maxlen)  # 整数列表转化为二维数组
-    x_test = preprocessing.sequence.pad_sequences(x_test, maxlen=maxlen)
-
-    model = Sequential()
-    model.add(Embedding(10000, 8, input_length=maxlen))  # 参数1是标记的个数，参数2是嵌入的维度，参数3是输入的最大长度
-    model.add(Flatten())  # 进入分类器之前要展平
-    model.add(Dense(1, activation='sigmoid'))
-    model.compile(optimizer='rmsprop', loss='binary_crossentropy', metrics=['acc'])
-    model.summary()
-    history = model.fit(x_train, y_train, epochs=10, batch_size=32, validation_split=0.2)
-    show_results(history)
+model = Sequential()
+model.add(Embedding(max_features, 32))
+model.add(LSTM(32))
+model.add(Dense(1, activation='sigmoid'))
+model.compile(optimizer='rmsprop', loss='binary_crossentropy', metrics=['acc'])
+history = model.fit(input_train, y_train, epochs=10, batch_size=128, validation_split=0.2)
+show_acc_results(history)
 ```
-验证精度接近75%，考虑到使用每条评论前20个单词，这个结果还是不错的。
-![训练精度](https://upload-images.jianshu.io/upload_images/11618109-3daa4448678d59e4.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
+
+### 三、循环神经网络的高级用法
+为了提高循环神经网络的性能和泛化能力，我们将依托耶拿气温预测问题来实践3种提高循环神经网络的技巧：
+* 循环dropout: 使用dropout来降低过拟合
+* 堆叠循环层: 提高循环神经网络的表示能力
+* 双向循环层: 将相同的信息以不同的方式呈现给循环网络，可以提高精度并缓解遗忘问题。
 
 
-## 三、从原始文本开始，进行词嵌入训练
-### 1.数据准备
-IMDB的原始文本下载路径是：http://mng.bz/0tIo
-首先, 我们将训练评论转换成字符串列表，标签页转化为列表：
+### 1.问题描述和数据准备
+数据集是一个天气事件序列数据集，它是德国耶拿地区的气象数据。在这个数据集中，每10分钟记录14个不同的量，比如气温、气压、湿度、风向等。我们将使用这个数据集构造模型，输入最近的一些数据，可以预测24小时之后的气温。
+
+数据集下载地址：https://s3.amazonaws.com/keras-datasets/jena_climate_2009_2016.csv.zip
+
+首先我们解析数据，将各项指标的浮点数数据存放在张量中:
 ```python
-def raw_data_pro():
+def get_temperature_data():
     """
-    原始数据处理，获取文本序列和标签序列
-    :return:
+    对原始数据处理
+    :return: 返回标准化后的浮点数据，和标准差
     """
-    imdb_dir = 'E:/git_code/data/aclImdb'
-    train_dir = os.path.join(imdb_dir, 'train')
-    labels = []
-    texts = []
-    for label_type in ['neg', 'pos']:
-        dir_name = os.path.join(train_dir, label_type)
-        for fname in os.listdir(dir_name):
-            if fname[-4:] == '.txt':
-                f = open(os.path.join(dir_name, fname), encoding='utf-8')
-                texts.append(f.read())
-                f.close()
-                if label_type == 'neg':
-                    labels.append(0)
-                else:
-                    labels.append(1)
-    return texts, labels
-```
-第二步我们要讲文本列表转换为向量化数据:
-```python
-def tokenizing_data(texts, labels, maxlen, max_words, training_samples, validation_samples):
-    """
-    对文本序列和label进行分词、向量化得处理，为进入神经网络做好准备。
-    :param texts: 文本序列
-    :param labels: 标签序列
-    :param maxlen: 评论截断的最大长度
-    :param max_words: 处理出现频率最高的max_words个词语
-    :param training_samples: 在多少个词上进行训练
-    :param validation_samples: 在多少个词上进行验证
-    :return: 返回训练数据、验证数据、词索引
-    """
-    tokenizer = Tokenizer(num_words=max_words)
-    tokenizer.fit_on_texts(texts)  # 获取分词索引
-    sequences = tokenizer.texts_to_sequences(texts)  # 将文本转换为数字序列
-
-    word_index = tokenizer.word_index
-    print('Found %s unique tokens.' % len(word_index))
-    data = pad_sequences(sequences, maxlen=maxlen)  # 填充或截断序列使其长度董伟maxlen
-    labels = np.asarray(labels)  # 标签数据向量化
-    print('Shape of data tensor:', data.shape)
-    print('Shape of label tensor:', labels.shape)
-    indices = np.arange(data.shape[0])
-    np.random.shuffle(indices)   # 将数据打乱，因为原先正面和负面是排好序的
-    data = data[indices]
-    labels = labels[indices]
-    x_train = data[:training_samples]
-    y_train = labels[:training_samples]
-    x_val = data[training_samples: training_samples + validation_samples]
-    y_val = labels[training_samples: training_samples + validation_samples]
-
-    return x_train, y_train, x_val, y_val, word_index
-```
-### 2.嵌入矩阵准备
-Glove词嵌入下载，https://nlp.stanford.edu/projects/glove。然后对词嵌入文件解析，映射为其向量表示的索引。然后构建一个嵌入矩阵，这个嵌入矩阵的形状是 (max_words, embedding_dim)的矩阵。对于单词索引中索引为i的单词，这个矩阵的元素i就是这个单词对应的embedding_dim维向量。
-```python
-def get_glove(embedding_dim, word_index):
-    """
-    加载Glove词嵌入文件
-    :param embedding_dim: 嵌入的维度
-    :param word_index: 词索引列表
-    :return: GloVe词嵌入矩阵
-    """
-    glove_dir = 'E:/git_code/data/glove.6B'
-    embeddings_index = {}
-    f = open(os.path.join(glove_dir, 'glove.6B.100d.txt'), encoding='utf-8')
-    for line in f:
-        values = line.split()
-        word = values[0]
-        coefs = np.asarray(values[1:], dtype='float32')
-        embeddings_index[word] = coefs
+    data_dir = 'E:/git_code/data/jena_climate'
+    fname = os.path.join(data_dir, 'jena_climate_2009_2016.csv')
+    f = open(fname)
+    data = f.read()
     f.close()
+    lines = data.split('\n')
+    header = lines[0].split(',')
+    lines = lines[1:]
+    print(header)
+    print(len(lines))
 
-    print('Found %s word vectors.' % len(embeddings_index))
+    float_data = np.zeros((len(lines), len(header) - 1))
+    for index, line in enumerate(lines):
+        values = [float(x) for x in line.split(',')[1:]]
+        float_data[index, :] = values
 
-    # 组装词嵌入矩阵
-    embedding_matrix = np.zeros((max_words, embedding_dim))
-    for word, i in word_index.items():
-        if i < max_words:
-            embedding_vector = embeddings_index.get(word)
-            if embedding_vector is not None:
-                embedding_matrix[i] = embedding_vector
+    mean = float_data[:200000].mean(axis=0)
+    float_data -= mean
+    std = float_data[:200000].std(axis=0)
+    float_data /= std
 
-    return embedding_matrix
+    return float_data, std
 ```
-
-### 3.定义模型并嵌入矩阵，然后进行训练
-
+绘制温度曲线：
 ```python
-def pretrained_embedding():
+def show_sequence(float_data):
     """
-    使用预训练的词嵌入处理IMDB评论情感分类问题
+    展示序列图像
+    :param float_data: 数据序列
+    :return: 返回浮点数据
+    """
+    temp = float_data[:, 1]
+    plt.plot(range(len(temp)), temp)
+    plt.show()
+    plt.plot(range(1440), temp[:1440])
+    plt.show()
+```
+![温度数据曲线](https://upload-images.jianshu.io/upload_images/11618109-8fa38d80ee924432.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
+
+解决这个问题一些数据需要制定下来：
+```python
+float_data, std = get_temperature_data()  # 获取处理后的数据和标准差
+LOOK_BACK = 1440  # 输入数据应该包括过去的多少个时间步
+STEP = 6  # 数据采样周期。 设置为6，每小时抽取一个数据点
+DELAY = 144  # 目标应该在未来的多少个时间步
+BATCH_SIZE = 128  # 每批数据的样本数
+VAL_STEPS = (300000 - 200001 - LOOK_BACK) // BATCH_SIZE  # 验证数据的批次数量
+TEST_STEPS = (len(float_data) - 300001 - LOOK_BACK) // BATCH_SIZE  # 测试数据的批次数量
+```
+构造数据生成器，来组织数据以便可以给神经网络使用：
+```python
+def generator(data, lookback, delay, min_index, max_index, shuffle=False, batch_size=128, step=6):
+    """
+    根据参数生成数据，用于进行训练
+    :param data: 浮点数据组成的原始数据
+    :param lookback: 输入数据应该包括过去的多少个时间步
+    :param delay: 目标应该在未来的多少个时间步
+    :param min_index: data中的索引，用于确定抽取数据的范围
+    :param max_index: data中的索引，用于确定抽取数据的范围
+    :param shuffle: 是否打乱样本
+    :param batch_size: 每批数据的样本数
+    :param step: 数据采样周期。 设置为6，每小时抽取一个数据点
     :return:
     """
-    texts, labels = raw_data_pro()
-    x_train, y_train, x_val, y_val, word_index = tokenizing_data(texts, labels, maxlen, max_words,
-                                                                 training_samples, validation_samples)
-    embedding_matrix = get_glove(embedding_dim, word_index)
-
-    model = Sequential()
-    model.add(Embedding(max_words, embedding_dim, input_length=maxlen))
-    model.add(Flatten())
-    model.add(Dense(32, activation='relu'))
-    model.add(Dense(1, activation='sigmoid'))
-    model.summary()
-
-    model.layers[0].set_weights([embedding_matrix])  # 嵌入矩阵
-    model.layers[0].trainable = False
-
-    model.compile(optimizer='rmsprop', loss='binary_crossentropy', metrics=['acc'])
-    history = model.fit(x_train, y_train, epochs=10, batch_size=32, validation_data=(x_val, y_val))
-    model.save_weights('pre_trained_glove_model.h5')
-    show_results(history)
+    if max_index is None:
+        max_index = len(data) - delay - 1
+    i = min_index + lookback
+    while 1:
+        if shuffle:
+            rows = np.random.randint(min_index + lookback, max_index, size=batch_size)
+        else:
+            if i + batch_size >= max_index:
+                i = min_index + lookback
+            rows = np.arange(i, min(i + batch_size, max_index))
+            i += len(rows)
+        samples = np.zeros((len(rows), lookback // step, data.shape[-1]))
+        targets = np.zeros((len(rows),))
+        for j, row in enumerate(rows):
+            indices = range(rows[j] - lookback, rows[j], step)
+            samples[j] = data[indices]
+            targets[j] = data[rows[j] + delay][1]
+        yield samples, targets
 ```
 
-我们使用的样本(200个)以及截断的字符个数(20个)都很少，所以模型很快就过拟合了，即便这样训练精度仍然接近60%。
-![训练精度](https://upload-images.jianshu.io/upload_images/11618109-9341c427e55c7a42.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
+### 2.确定训练的比较基准
+在开始神经网络的训练之前，我们先可以确定一些基准，更高级的神经网络起码要比这个基准要好。有时候这个基准也是很难被打败的。
+
+这里我们假设24小时后的温度与现在相同，这样的假设预测的平均绝对误差(mae)可以作为基准：
+```python
+def evaluate_naive_method():
+    """
+    计算一个基准精度，始终预测24小时后的温度与现在的温度相同，以下代码就计算局方绝对误差(MAE)指标来评估这种方法。
+    :return:
+    """
+    batch_maes = []
+    for step in range(VAL_STEPS):
+        samples, targets = next(val_gen)
+        preds = samples[:, -1, 1]  # 使用最后一个采样点的温度作为预测值
+        mae = np.mean(np.abs(preds - targets))  # 计算误差
+        batch_maes.append(mae)
+    print(np.mean(batch_maes))
+```
+计算的MAE为0.29, 绝对误差为0.29*std，即2.57摄氏度。
+
+另一个基准是使用密集连接神经网络来处理：
+```python
+def train_dense(float_data):
+    """
+    密集连接网络预测问题
+    :param float_data: 标准化后温度数据
+    :return:
+    """
+    model = Sequential()
+    model.add(layers.Flatten(input_shape=(LOOK_BACK // STEP, float_data.shape[-1])))
+    model.add(layers.Dense(32, activation='relu'))
+    model.add(layers.Dense(1))
+    model.compile(optimizer=RMSprop(), loss='mae')
+    history = model.fit_generator(train_gen, steps_per_epoch=500, epochs=20,
+                                  validation_data=val_gen, validation_steps=VAL_STEPS)
+    plt_loss(history)
+```
+![密集连接网络的损失](https://upload-images.jianshu.io/upload_images/11618109-237cb19d155002ce.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
+
+使用密集连接层的损失要比前面一种基准大，可以看出基准并不容易超越。
+
+第三种基准是循环网络基准，使用一层GRU层的循环神经网络。GRU层比LSTM更加简化计算代价更低。
+```python
+def train_gru(float_data):
+    """
+    使用GRU循环网络预测温度
+    :param float_data: 标准化后温度数据
+    :return:
+    """
+    model = Sequential()
+    model.add(layers.GRU(32, input_shape=(None, float_data.shape[-1])))
+    model.add(layers.Dense(1))
+    model.compile(optimizer=RMSprop(), loss='mae')
+    history = model.fit_generator(train_gen, steps_per_epoch=500, epochs=20,
+                                  validation_data=val_gen, validation_steps=VAL_STEPS)
+    plt_loss(history)
+```
+![GRU训练损失](https://upload-images.jianshu.io/upload_images/11618109-c9b9cf821365ab32.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
+
+这一次的训练结果约为0.265，比基准好好多了，但训练很快出现了过拟合，仍然可以改进。
+
+### 3.使用循环dropout来降低拟合
+dropout即将某一层输入单元随机设置为0，目的是打破该层训练数据中的偶然相关性。dropout参数用于设置被dropout的单元的比例。
+```python
+def train_gru_dropout(float_data):
+    """
+    使用GRU循环网络并使用dropout来降低过拟合
+    :param float_data: 标准化后温度数据
+    :return:
+    """
+    model = Sequential()
+    model.add(layers.GRU(32, dropout=0.2, recurrent_dropout=0.2, input_shape=(None, float_data.shape[-1])))
+    model.add(layers.Dense(1))
+    model.compile(optimizer=RMSprop(), loss='mae')
+    history = model.fit_generator(train_gen, steps_per_epoch=500, epochs=40,
+                                  validation_data=val_gen, validation_steps=VAL_STEPS)
+    plt_loss(history)
+```
+![GRU结合dropout训练损失](https://upload-images.jianshu.io/upload_images/11618109-443fe43c16f6fd5c.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
+
+过拟合现象比之前要好的多，但是结果提升并不大。
+
+### 4.循环层堆叠
+增加了dropout模型不再拟合，但是性能高似乎遇到了瓶颈，我们可以尝试增加网络容量，增加循环层：
+```python
+def train_stacking_gru(float_data):
+    """
+    使用GRU循环网络 + dropout + 堆叠
+    :param float_data: 标准化后温度数据
+    :return:
+    """
+    model = Sequential(float_data)
+    model.add(layers.GRU(32, dropout=0.1, recurrent_dropout=0.5, return_sequences=True,
+                         input_shape=(None, float_data.shape[-1])))
+    model.add(layers.GRU(64, activation='relu', dropout=0.1, recurrent_dropout=0.5))
+    model.add(layers.Dense(1))
+    model.compile(optimizer=RMSprop(), loss='mae')
+    history = model.fit_generator(train_gen, steps_per_epoch=500, epochs=40, validation_data=val_gen,
+                                  validation_steps=VAL_STEPS)
+    plt_loss(history)
+```
+训练结果入下：
+![stack_gru.png](https://upload-images.jianshu.io/upload_images/11618109-ed59b576c1bc8088.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
 
 
-以上的训练存在一个问题，仅仅将嵌入序列展开并在上面训练一个全连接层，会导致模型对输入序列中的每个单词单独处理，而没有考虑单词之间的关系和句子结构，比如this move is a bomb和this movie is the bomb两条都可能被归类为负面评论，更好的做法在嵌入序列上添加循环层或一维卷积层，将每个序列作为整体来学习特征，这些我们下次会讨论。
+### 4.双向RNN
+双向RNN在某些任务上比普通的RNN要好。他会使用输入的正向和反向都进行训练：
+
+
+
+```python
+def train_bidirectional_gru(float_data):
+    """
+    使用双向GRU来训练网络
+    :return:
+    """
+    model = Sequential()
+    model.add(layers.Bidirectional(
+    layers.GRU(32), input_shape=(None, float_data.shape[-1])))
+    model.add(layers.Dense(1))
+    model.compile(optimizer=RMSprop(), loss='mae')
+    history = model.fit_generator(train_gen, steps_per_epoch=500, epochs=40,
+                                  validation_data=val_gen, validation_steps=VAL_STEPS)
+    plt_loss(history)
+```
+
+训练结果入下，这个结果不是很好，比基准还要差一些：
+![gru_bi.png](https://upload-images.jianshu.io/upload_images/11618109-d2f384dfda7cbd7d.png?imageMogr2/auto-orient/strip%7CimageView2/2/w/1240)
+
+
+
+
+
+
+
